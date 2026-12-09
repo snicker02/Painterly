@@ -377,16 +377,32 @@ stage.addEventListener("dragleave", e=>{ if(!stage.contains(e.relatedTarget)) st
 stage.addEventListener("drop", e=>{ e.preventDefault(); stage.classList.remove("drag"); if(e.dataTransfer.files[0]) fileToImage(e.dataTransfer.files[0]); });
 window.addEventListener("paste", e=>{ const items = e.clipboardData && e.clipboardData.items; if(!items) return; for(const it of items){ if(it.type.indexOf("image")===0){ fileToImage(it.getAsFile()); break; } } });
 
-function download(){
+// o (from the kit's Export panel): { w, h, mime, quality }; the painting is resampled to that size
+function download(o){
   if(!srcTex) return; render();
-  canvas.toBlob(blob=>{
+  let out = canvas;
+  if(o && o.w && (o.w !== canvas.width || o.h !== canvas.height)) out = resampleCanvas(canvas, o.w, o.h);
+  const mime = (o && o.mime) || "image/png";
+  out.toBlob(blob=>{
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = "painterly-" + (curPreset ? curPreset.toLowerCase().replace(/[^a-z]+/g,"-") : "custom") + ".png";
+    a.download = "painterly-" + (curPreset ? curPreset.toLowerCase().replace(/[^a-z]+/g,"-") : "custom") + "." + (mime === "image/jpeg" ? "jpg" : mime.split("/")[1]);
     a.click(); setTimeout(()=> URL.revokeObjectURL(a.href), 4000);
-  }, "image/png");
+  }, mime, o && o.quality);
 }
-document.getElementById("dlBtn").addEventListener("click", download);
-document.getElementById("dlBtn2").addEventListener("click", download);
+function resampleCanvas(src, w, h){
+  let cur = src, cw = src.width, ch = src.height;
+  while(cw / 2 >= w && ch / 2 >= h){
+    const t = document.createElement("canvas"); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2);
+    const g = t.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, t.width, t.height);
+    cur = t; cw = t.width; ch = t.height;
+  }
+  const o = document.createElement("canvas"); o.width = w; o.height = h;
+  const g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, w, h);
+  return o;
+}
+window.painterly = { download, hasImage: () => !!srcTex, size: () => [canvas.width, canvas.height] };
+document.getElementById("dlBtn").addEventListener("click", () => download());
+document.getElementById("dlBtn2").addEventListener("click", () => download());
 
 // shared image shelf (snicker02.github.io/shared/bridge.js)
 if(window.SnickerShelf){
@@ -423,31 +439,7 @@ window.addEventListener("keydown", e=>{
   e.preventDefault(); applyHeld();
 });
 
-// phone tabs: Styles + each panel group become tabs under the docked painting
-(function phoneTabs(){
-  const mq = matchMedia("(max-width:760px), (max-height:500px) and (orientation:landscape)");
-  const aside = document.querySelector("aside"), main = document.querySelector("main");
-  const secs = [document.getElementById("presetsWrap"), ...aside.querySelectorAll(":scope > .group")];
-  const bar = document.createElement("nav"); bar.id = "tabbar"; bar.setAttribute("role", "tablist");
-  main.insertBefore(bar, aside);
-  const btns = secs.map((sec, i)=>{
-    const b = document.createElement("button"); b.type = "button"; b.className = "tab"; b.setAttribute("role", "tab");
-    const h = sec.querySelector(":scope > h3"); b.textContent = h ? h.textContent.trim() : "Styles";
-    b.addEventListener("click", ()=> select(i, true)); bar.appendChild(b); return b;
-  });
-  let cur = 0;
-  try { const v = +localStorage.getItem("painterly.tab"); if(v >= 0 && v < secs.length) cur = v; } catch(e){}
-  function select(i, scroll){
-    cur = i;
-    secs.forEach((sec, j)=>{ sec.classList.toggle("tabon", j === i); btns[j].classList.toggle("sel", j === i); btns[j].setAttribute("aria-selected", j === i ? "true" : "false"); });
-    aside.scrollTop = 0;
-    if(scroll) btns[i].scrollIntoView({ block:"nearest", inline:"center", behavior:"smooth" });
-    try { localStorage.setItem("painterly.tab", String(i)); } catch(e){}
-  }
-  const apply = ()=>{ document.body.classList.toggle("tabbed", mq.matches); select(cur, false); };
-  if(mq.addEventListener) mq.addEventListener("change", apply); else mq.addListener(apply);
-  apply();
-})();
+
 
 // boot
 buildPreviewStrokes();
