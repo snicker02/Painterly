@@ -29,9 +29,14 @@ Served statically (GitHub Pages). Open locally with any static server, e.g.
 
 ## Version
 
-**v1.3.0**: shared image shelf
+**v2.0.0**: shared desktop controls (snicker-kit)
 
 ### Changelog
+- **v2.0.0**
+  - Desktop runs on snicker-kit, the shared snicker02 control system loaded from the site root: a section rail on the left, floating palettes that keep the painting visible, compact scrub fields, starred settings, and search.
+  - Top bar: Theme, Open, Presets, Export, Undo/Redo, Random, Reset, Apply, Shelf, Fullscreen, Help.
+  - Export picks any width × height or a size preset (shape kept or free), as PNG, JPG or WebP.
+  - Phones use the kit's docked view with tabs; the app's own phone-tab code is gone.
 - **v1.3.0**
   - Adds the **⇄ Shelf** header button. You can load photos from the image shelf that all snicker02 apps share, and send paintings to other apps.
 - **v1.2.0**
