@@ -29,9 +29,11 @@ Served statically (GitHub Pages). Open locally with any static server, e.g.
 
 ## Version
 
-**v2.0.0**: shared desktop controls (snicker-kit)
+**v2.0.1**: survives GPU context loss
 
 ### Changelog
+- **v2.0.1**
+  - Survives GPU context loss: programs, buffers and targets are rebuilt, the photo re-uploaded and the painting redrawn when the browser restores the context (common on phones after switching apps). Settings and the stroke seed are kept.
 - **v2.0.0**
   - Desktop runs on snicker-kit, the shared snicker02 control system loaded from the site root: a section rail on the left, floating palettes that keep the painting visible, compact scrub fields, starred settings, and search.
   - Top bar: Theme, Open, Presets, Export, Undo/Redo, Random, Reset, Apply, Shelf, Fullscreen, Help.

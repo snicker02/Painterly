@@ -20,21 +20,39 @@ Object.assign(params, PRESETS[DEFAULT_PRESET]);
 const canvas = document.getElementById("glcanvas");
 const gl = getContext(canvas);
 if(!gl){ alert("WebGL is not available in this browser."); throw new Error("no webgl"); }
-let PROG;
-try{
+let PROG, quadBuf, strokeBuf, previewBuf, previewTarget;
+const PREV_W = 264, PREV_H = 104;
+function initGL(){
   PROG = {
     tex:    program(gl, VS_QUAD,   FS_TEX,    ["aPos"]),
     stroke: program(gl, VS_STROKE, FS_STROKE, ["aPos","aUV","aColor","aSeed"]),
     edge:   program(gl, VS_QUAD,   FS_EDGE,   ["aPos"]),
     comp:   program(gl, VS_QUAD,   FS_COMP,   ["aPos"])
   };
-}catch(e){ alert("Shader error:\n"+e.message); console.error(e); throw e; }
+  quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  strokeBuf = gl.createBuffer();
+  previewBuf = gl.createBuffer();
+  previewTarget = makeTarget(gl, PREV_W, PREV_H);
+}
+try{ initGL(); }catch(e){ alert("Shader error:\n"+e.message); console.error(e); throw e; }
 
-const quadBuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
-const strokeBuf = gl.createBuffer();
-const previewBuf = gl.createBuffer();
+// GPU context loss (phones reclaim it when the tab is backgrounded): pause, then rebuild programs,
+// buffers and targets, re-upload the photo and repaint on restore. Settings and the stroke seed are kept.
+let glLost = false;
+canvas.addEventListener("webglcontextlost", e=>{ e.preventDefault(); glLost = true; });
+canvas.addEventListener("webglcontextrestored", ()=>{
+  try{
+    initGL();
+    srcTex = null; T = {};
+    if(originalBitmap) rebuildSource();
+    strokesDirty = true;
+    glLost = false;
+    renderBrushPreview();
+    requestRender();
+  }catch(e){ console.error(e); }
+});
 
 let srcTex = null, T = {}, procW = 0, procH = 0;
 function allocTargets(w,h){
@@ -42,8 +60,6 @@ function allocTargets(w,h){
   T = { paint:makeTarget(gl,w,h), edge:makeTarget(gl,w,h) };
   procW = w; procH = h;
 }
-const PREV_W = 264, PREV_H = 104;
-const previewTarget = makeTarget(gl, PREV_W, PREV_H);
 
 function setQuadAttribs(){
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
@@ -146,7 +162,7 @@ function applyHeld(){
   if(flowHeld && flow){ flow.compute(flowSmooth); strokesDirty = true; }
   flowHeld = false; requestRender();
 }
-function tick(){ if(needsRender){ needsRender = false; render(); } requestAnimationFrame(tick); }
+function tick(){ if(needsRender && !glLost){ needsRender = false; render(); } requestAnimationFrame(tick); }
 function render(){
   if(!srcTex) return;
   if(strokesDirty) rebuildStrokes();
