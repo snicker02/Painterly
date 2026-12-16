@@ -15,7 +15,7 @@ if (!window.SnickerKit) {
   const styles = [...document.querySelectorAll('#presets button')].map((b) => ({ name: b.textContent.trim(), run: () => b.click() }));
   const P = window.painterly;
   const kit = window.SnickerKit.create({
-    app: 'Painterly', version: '2.0.0',
+    app: 'Painterly', version: '2.0.1',
     viewer: $('stage'),
     sections,
     presets: styles, presetFiles: false,
